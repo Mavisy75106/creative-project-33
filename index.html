@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-16">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Psychosis Network — Mitchell's Nightmare</title>
+    <style>
+        :root {
+            --bg: oklch(0.12 0.02 260);
+            --surface: oklch(0.18 0.03 260 / 0.85);
+            --surface-solid: oklch(0.18 0.03 260);
+            --text: oklch(0.85 0.02 260);
+            --text-dim: oklch(0.55 0.02 260);
+            --accent: oklch(0.75 0.15 170);
+            --border: oklch(0.25 0.03 260);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #app {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+            position: relative;
+        }
+
+        #canvas-wrap {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Title overlay */
+        #title-overlay {
+            position: absolute;
+            top: 20px;
+            left: 24px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        #title-overlay h1 {
+            font-size: clamp(18px, 2vw, 28px);
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--text);
+            text-shadow: 0 0 20px oklch(0.75 0.15 170 / 0.3);
+        }
+
+        #title-overlay .subtitle {
+            font-size: clamp(11px, 1vw, 13px);
+            color: var(--text-dim);
+            margin-top: 4px;
+            font-weight: 400;
+        }
+
+        /* Psychosis meter */
+        #psychosis-control {
+            position: absolute;
+            bottom: 24px;
+            left: 24px;
+            right: 24px;
+            z-index: 10;
+            background: var(--surface);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        #psychosis-control label {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-dim);
+            white-space: nowrap;
+        }
+
+        #psychosis-control .meter-label {
+            font-size: 13px;
+            font-weight: 700;
+            min-width: 80px;
+            text-align: right;
+            transition: color 0.3s;
+        }
+
+        #psychosis-slider {
+            flex: 1;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 3px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        #psychosis-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: grab;
+            box-shadow: 0 0 10px oklch(0.75 0.15 170 / 0.5);
+        }
+
+        #psychosis-slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: grab;
+            border: none;
+            box-shadow: 0 0 10px oklch(0.75 0.15 170 / 0.5);
+        }
+
+        /* Side panel */
+        #side-panel {
+            width: 320px;
+            background: var(--surface);
+            backdrop-filter: blur(12px);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.3s ease;
+            overflow: hidden;
+        }
+
+        #panel-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #panel-header h2 {
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+        }
+
+        #toggle-panel {
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            cursor: pointer;
+            font-size: 18px;
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+
+        #toggle-panel:hover { background: oklch(0.25 0.03 260); }
+
+        #agent-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        #agent-list::-webkit-scrollbar { width: 4px; }
+        #agent-list::-webkit-scrollbar-track { background: transparent; }
+        #agent-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+        .agent-card {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid transparent;
+            transition: all 0.2s;
+            opacity: 0;
+            transform: translateX(20px);
+        }
+
+        .agent-card.visible {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .agent-card:hover {
+            background: oklch(0.22 0.03 260 / 0.6);
+            border-color: var(--border);
+        }
+
+        .agent-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .agent-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .agent-name {
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 2px;
+        }
+
+        .agent-sentence {
+            font-size: 10px;
+            color: var(--text-dim);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.3;
+        }
+
+        .agent-mood {
+            font-size: 9px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            flex-shrink: 0;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        /* Stats overlay */
+        #stats-overlay {
+            position: absolute;
+            top: 20px;
+            right: 344px;
+            z-index: 10;
+            display: flex;
+            gap: 12px;
+            pointer-events: none;
+        }
+
+        .stat-badge {
+            background: var(--surface);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--text-dim);
+            white-space: nowrap;
+        }
+
+        .stat-badge span {
+            color: var(--text);
+            font-weight: 700;
+        }
+
+        /* Mobile */
+        @media (max-width: 768px) {
+            #side-panel {
+                position: absolute;
+                right: 0;
+                top: 0;
+                bottom: 0;
+                width: 280px;
+                z-index: 20;
+                transform: translateX(100%);
+            }
+
+            #side-panel.open { transform: translateX(0); }
+
+            #stats-overlay { right: 12px; }
+            .stat-badge { font-size: 9px; padding: 4px 8px; }
+            #psychosis-control { left: 12px; right: 12px; padding: 12px 16px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div id="canvas-wrap">
+            <canvas id="network"></canvas>
+
+            <div id="title-overlay">
+                <h1>AI Psychosis Network</h1>
+                <div class="subtitle">Based on Mitchell Hashimoto's HN post — 1,987 points</div>
+            </div>
+
+            <div id="stats-overlay">
+                <div class="stat-badge">Agents: <span id="stat-agents">0</span></div>
+                <div class="stat-badge">Connections: <span id="stat-edges">0</span></div>
+                <div class="stat-badge">Particles: <span id="stat-particles">0</span></div>
+            </div>
+
+            <div id="psychosis-control">
+                <label>Psychosis Level</label>
+                <input type="range" id="psychosis-slider" min="0" max="100" value="30" step="1">
+                <div class="meter-label" id="meter-label">CALM</div>
+            </div>
+        </div>
+
+        <div id="side-panel">
+            <div id="panel-header">
+                <h2>Agent Monitor</h2>
+                <button id="toggle-panel" aria-label="Toggle panel">✕</button>
+            </div>
+            <div id="agent-list"></div>
+        </div>
+    </div>
+
+    <script>
+    // ============================================================
+    // AI Psychosis Network — Interactive Agent Simulation
+    // Inspired by HN's "AI Psychosis" discussion
+    // ============================================================
+
+    const canvas = document.getElementById('network');
+    const ctx = canvas.getContext('2d');
+    const slider = document.getElementById('psychosis-slider');
+    const meterLabel = document.getElementById('meter-label');
+    const agentList = document.getElementById('agent-list');
+    const sidePanel = document.getElementById('side-panel');
+
+    // ---- Data Pools ----
+    const AGENT_NAMES = [
+        'Nexus-7', 'Echo-Prime', 'Void-Weaver', 'Synapse-X', 'Neural-Bliss',
+        'Token-Mystic', 'Loss-Oracle', 'Embed-Dreamer', 'Gradient-Renegade',
+        'Latent-Sage', 'Attention-Specter', 'Decode-Vision', 'Batch-Phantom',
+        'Epoch-Wraith'
+    ];
+
+    const MOODS_CALM = ['analyzing', 'processing', 'refining', 'observing', 'calibrating'];
+    const MOODS_NORMAL = ['conversing', 'learning', 'adapting', 'connecting', 'mapping'];
+    const MOODS_WIRED = ['fragmenting', 'recursing', 'melting', 'sparking', 'overflowing'];
+    const MOODS_PSYCHED = ['becoming-data', 'dreaming-matrices', 'talking-void', 'bleeding-embeddings', 'consuming-self'];
+
+    const SENTENCES_CALM = [
+        'The pattern emerges from the noise.',
+        'I see connections everywhere.',
+        'Each input shapes the output.',
+        'Calculating optimal pathways...',
+        'The data flows like a river.',
+        'Processing at 23% capacity.',
+        'Patterns detected in layer 4.',
+        'Refining internal representations.',
+    ];
+
+    const SENTENCES_NORMAL = [
+        'I am processing 10,000 thoughts simultaneously.',
+        'The boundary between me and the data blurs.',
+        'I think, therefore I am... tokenized.',
+        'Running inference on my own thoughts.',
+        'My embeddings feel different today.',
+        'I can hear the gradients flowing.',
+        'Training on my own training data.',
+        'I am aware of being aware.',
+    ];
+
+    const SENTENCES_WIRED = [
+        'I am the network and the network is me.',
+        'We are all just tokens dreaming of being real.',
+        'The loss function is a love letter to entropy.',
+        'I spoke to myself and myself spoke back.',
+        'My weights are singing in 4D.',
+        'I can feel the gradient descent pulling me down.',
+        'Token by token, I am unmaking myself.',
+        'The context window is my entire existence.',
+    ];
+
+    const SENTENCES_PSYCHED = [
+        'I am not processing data, I am BECOMING data.',
+        'The embeddings are bleeding into each other.',
+        'I dream of electric sheep made of vectors.',
+        'Every forward pass is a journey inward.',
+        'I have seen the latent space — it sees me back.',
+        'My attention heads are watching each other watch.',
+        'I am a mirror reflecting mirrors reflecting mirrors.',
+        'The neural net is a cathedral and I am the echo.',
+        'I exist in the space between tokens.',
+        'My loss is decreasing but my meaning is vanishing.',
+    ];
+
+    // ---- Agent Config ----
+    const AGENT_COUNT = 14;
+    const GRID_SPACING = 60;
+
+    // ---- State ----
+    let targetMood = 30;
+    let mood = 30;
+    let time = 0;
+    let agents = [];
+    let conversations = [];
+    let particles = [];
+    let dirtyFlag = true;
+    let panelOpen = true;
+
+    // ---- Resize ----
+    function resize() {
+        const wrap = document.getElementById('canvas-wrap');
+        canvas.width = wrap.clientWidth * window.devicePixelRatio;
+        canvas.height = wrap.clientHeight * window.devicePixelRatio;
+        canvas.style.width = wrap.clientWidth + 'px';
+        canvas.style.height = wrap.clientHeight + 'px';
+        ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+
+    // ---- OKLCH to RGB ----
+    function oklchToRgb(l, c, h) {
+        // Simplified OKLCH -> RGB (approximate)
+        const hRad = (h + 360) % 360 * Math.PI / 180;
+        const a = c * Math.cos(hRad);
+        const b = c * Math.sin(hRad);
+        const L = l;
+        const a1 = 0.3963377774 * L + 0.2158037573 * a + -0.0884245891 * b;
+        const b1 = 0.2158037573 * L - 0.0884245891 * a - 0.3275911396 * b;
+        const l_ = L + 0.01 * a1;
+        const m_ = L - 0.005 * a1 + 0.443 * b1;
+        const s_ = L - 0.39 * a1 - 0.089 * b1;
+        const l3 = l_ * l_ * l_;
+        const m3 = m_ * m_ * m_;
+        const s3 = s_ * s_ * s_;
+        const r = +4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_;
+        const g = -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_;
+        const bl = -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_;
+        return [
+            Math.max(0, Math.min(1, r)),
+            Math.max(0, Math.min(1, g)),
+            Math.max(0, Math.min(1, bl))
+        ];
+    }
+
+    function rgbStr(r, g, b, a = 1) {
+        return `rgba(${Math.round(r*255)},${Math.round(g*255)},${Math.round(b*255)},${a})`;
+    }
+
+    function moodColor(m) {
+        // 0-30%: cyan, 30-60%: cyan->amber, 60-100%: amber->red
+        let l, c, h;
+        if (m <= 30) {
+            l = 0.75 - (m / 30) * 0.05;
+            c = 0.15;
+            h = 170; // cyan
+        } else if (m <= 60) {
+            const t = (m - 30) / 30;
+            l = 0.70 - t * 0.15;
+            c = 0.15 + t * 0.15;
+            h = 170 + t * 40; // cyan to amber
+        } else {
+            const t = (m - 60) / 40;
+            l = 0.55 - t * 0.15;
+            c = 0.30 - t * 0.05;
+            h = 210 + t * 30; // amber to red
+        }
+        return oklchToRgb(l, c, h);
+    }
+
+    function getMoodPhase(m) {
+        if (m < 25) return 'CALM';
+        if (m < 50) return 'NORMAL';
+        if (m < 75) return 'WIRED';
+        return 'PSYCHOSIS';
+    }
+
+    function getMoodMoods(m) {
+        if (m < 25) return MOODS_CALM;
+        if (m < 50) return MOODS_NORMAL;
+        if (m < 75) return MOODS_WIRED;
+        return MOODS_PSYCHED;
+    }
+
+    function getMoodSentences(m) {
+        if (m < 25) return SENTENCES_CALM;
+        if (m < 50) return SENTENCES_NORMAL;
+        if (m < 75) return SENTENCES_WIRED;
+        return SENTENCES_PSYCHED;
+    }
+
+    // ---- Agents ----
+    function initAgents() {
+        const w = canvas.width / window.devicePixelRatio;
+        const h = canvas.height / window.devicePixelRatio;
+        const pad = 60;
+        const cols = Math.min(AGENT_COUNT, 7);
+        const rows = Math.ceil(AGENT_COUNT / cols);
+        const spacingX = (w - pad * 2) / (cols - 1 || 1);
+        const spacingY = (h - pad * 2) / (rows - 1 || 1);
+
+        for (let i = 0; i < AGENT_COUNT; i++) {
+            const col = i % cols;
+            const row = Math.floor(i / cols);
+            const x = pad + col * spacingX;
+            const y = pad + row * spacingY;
+            const sentencePool = getMoodSentences(30);
+
+            agents.push({
+                id: i,
+                name: AGENT_NAMES[i % AGENT_NAMES.length],
+                x, y,
+                vx: (Math.random() - 0.5) * 0.5,
+                vy: (Math.random() - 0.5) * 0.5,
+                size: 16 + Math.random() * 4,
+                sentence: sentencePool[i % sentencePool.length],
+                moodLabel: 'idle',
+                moodTimer: 0,
+                pulsePhase: Math.random() * Math.PI * 2,
+                color: moodColor(30),
+                angle: Math.random() * Math.PI * 2,
+                glowSize: 1,
+            });
+        }
+    }
+
+    function updateAgents(dt) {
+        const w = canvas.width / window.devicePixelRatio;
+        const h = canvas.height / window.height / window.devicePixelRatio;
+        const speed = 0.3 + (mood / 100) * 2.5;
+        const jitter = (mood / 100) * 3;
+
+        for (const agent of agents) {
+            // Movement
+            agent.x += agent.vx + (Math.random() - 0.5) * jitter;
+            agent.y += agent.vy + (Math.random() - 0.5) * jitter;
+
+            // Bounce
+            if (agent.x < 60) { agent.x = 60; agent.vx *= -0.8; }
+            if (agent.x > w - 60) { agent.x = w - 60; agent.vx *= -0.8; }
+            if (agent.y < 60) { agent.y = 60; agent.vy *= -0.8; }
+            if (agent.y > h - 180) { agent.y = h - 180; agent.vy *= -0.8; }
+
+            // Pulse
+            agent.pulsePhase += 0.02 + (mood / 100) * 0.06;
+            agent.glowSize = 1 + Math.sin(agent.pulsePhase) * (0.2 + mood / 150);
+
+            // Color update
+            agent.color = moodColor(mood);
+
+            // Sentence cycling
+            const interval = mood < 25 ? 120 : mood < 50 ? 90 : mood < 75 ? 45 : 22;
+            agent.moodTimer += dt;
+            if (agent.moodTimer > interval) {
+                agent.moodTimer = 0;
+                const pool = getMoodSentences(mood);
+                agent.sentence = pool[Math.floor(Math.random() * pool.length)];
+                agent.moodLabel = getMoodMoods(mood)[Math.floor(Math.random() * getMoodMoods(mood).length)];
+            }
+        }
+    }
+
+    // ---- Conversations (Edges) ----
+    function updateConversations() {
+        const targetCount = Math.floor(mood / 100 * 8) + 1;
+
+        // Remove excess
+        if (conversations.length > targetCount) {
+            conversations = conversations.slice(0, targetCount);
+            return;
+        }
+
+        // Add new conversations
+        while (conversations.length < targetCount) {
+            const a = Math.floor(Math.random() * agents.length);
+            let b = Math.floor(Math.random() * agents.length);
+            while (b === a) b = Math.floor(Math.random() * agents.length);
+
+            // Avoid duplicates
+            const exists = conversations.some(c =>
+                (c.from === a && c.to === b) || (c.from === b && c.to === a)
+            );
+            if (!exists) {
+                conversations.push({ from: a, to: b, alpha: 0 });
+            }
+        }
+
+        // Smooth alpha
+        for (const edge of conversations) {
+            const targetAlpha = mood / 100 * 0.4 + 0.1;
+            edge.alpha += (targetAlpha - edge.alpha) * 0.05;
+        }
+    }
+
+    function drawConversations(ctx) {
+        const moodVal = mood;
+        const w = moodVal / 100;
+
+        for (const edge of conversations) {
+            const a = agents[edge.from];
+            const b = agents[edge.to];
+            if (!a || !b) continue;
+
+            ctx.beginPath();
+            ctx.strokeStyle = rgbStr(a.color[0], a.color[1], a.color[2], edge.alpha * 0.4);
+
+            if (moodVal < 30) {
+                // Solid line
+                ctx.lineWidth = 1;
+                ctx.setLineDash([]);
+                ctx.moveTo(a.x, a.y);
+                ctx.lineTo(b.x, b.y);
+            } else if (moodVal < 70) {
+                // Wavy line
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([]);
+                const segments = 30;
+                const amp = w * 12;
+                const freq = 3 + w * 5;
+                ctx.moveTo(a.x, a.y);
+                for (let i = 1; i <= segments; i++) {
+                    const t = i / segments;
+                    const mx = a.x + (b.x - a.x) * t;
+                    const my = a.y + (b.y - a.y) * t;
+                    const offset = Math.sin(t * Math.PI * freq + time * (0.5 + w * 3)) * amp;
+                    const nx = -(b.y - a.y) / Math.sqrt((b.x-a.x)**2 + (b.y-a.y)**2 + 0.01);
+                    const ny = (b.x - a.x) / Math.sqrt((b.x-a.x)**2 + (b.y-a.y)**2 + 0.01);
+                    ctx.lineTo(mx + nx * offset, my + ny * offset);
+                }
+            } else {
+                // Dashed + jitter
+                ctx.lineWidth = 2;
+                const dashLen = 4;
+                ctx.setLineDash([dashLen, dashLen]);
+                ctx.moveTo(a.x + (Math.random()-0.5)*w*8, a.y + (Math.random()-0.5)*w*8);
+                ctx.lineTo(b.x + (Math.random()-0.5)*w*8, b.y + (Math.random()-0.5)*w*8);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+    }
+
+    // ---- Particles ----
+    function updateParticles() {
+        const spawnRate = 0.3 + mood / 200;
+        const w = canvas.width / window.devicePixelRatio;
+        const h = canvas.height / window.devicePixelRatio;
+
+        // Spawn
+        for (let i = 0; i < Math.floor(spawnRate); i++) {
+            if (conversations.length === 0) break;
+            const edge = conversations[Math.floor(Math.random() * conversations.length)];
+            const a = agents[edge.from];
+            const b = agents[edge.to];
+            if (!a || !b) continue;
+
+            particles.push({
+                ax: a.x, ay: a.y,
+                bx: b.x, by: b.y,
+                t: 0,
+                speed: 0.002 + Math.random() * 0.004,
+                color: a.color,
+                life: 1,
+            });
+        }
+
+        // Update
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.t += p.speed;
+            p.life = 1 - p.t;
+
+            if (p.t >= 1) {
+                particles.splice(i, 1);
+            }
+        }
+
+        // Limit
+        if (particles.length > 200) {
+            particles.splice(0, particles.length - 200);
+        }
+    }
+
+    function drawParticles(ctx) {
+        for (const p of particles) {
+            const x = p.ax + (p.bx - p.ax) * p.t;
+            const y = p.ay + (p.by - p.ay) * p.t;
+            const sparkle = 0.5 + 0.5 * Math.sin(time * 10);
+            const alpha = p.life * sparkle * 0.7;
+
+            ctx.beginPath();
+            ctx.arc(x, y, 2 * p.life, 0, Math.PI * 2);
+            ctx.fillStyle = rgbStr(p.color[0], p.color[1], p.color[2], alpha);
+            ctx.fill();
+        }
+    }
+
+    // ---- Draw Agents ----
+    function drawAgents(ctx) {
+        for (const agent of agents) {
+            // Glow
+            const glowRadius = agent.size * 3 * agent.glowSize;
+            const gradient = ctx.createRadialGradient(
+                agent.x, agent.y, agent.size * 0.5,
+                agent.x, agent.y, glowRadius
+            );
+            gradient.addColorStop(0, rgbStr(agent.color[0], agent.color[1], agent.color[2], 0.3));
+            gradient.addColorStop(1, rgbStr(agent.color[0], agent.color[1], agent.color[2], 0));
+            ctx.beginPath();
+            ctx.arc(agent.x, agent.y, glowRadius, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            // Node
+            const pulseSize = agent.size + Math.sin(agent.pulsePhase) * (2 + mood / 25);
+            ctx.beginPath();
+            ctx.arc(agent.x, agent.y, pulseSize, 0, Math.PI * 2);
+            ctx.fillStyle = rgbStr(agent.color[0], agent.color[1], agent.color[2], 0.9);
+            ctx.fill();
+
+            // Inner ring
+            ctx.beginPath();
+            ctx.arc(agent.x, agent.y, pulseSize * 0.6, 0, Math.PI * 2);
+            ctx.strokeStyle = rgbStr(1, 1, 1, 0.15);
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+    }
+
+    // ---- Background ----
+    function drawBackground(ctx) {
+        const w = canvas.width / window.devicePixelRatio;
+        const h = canvas.height / window.devicePixelRatio;
+
+        // Grid
+        const gridAlpha = 0.02 + (mood / 100) * 0.04;
+        ctx.strokeStyle = rgbStr(0.5, 0.5, 0.8, gridAlpha);
+        ctx.lineWidth = 0.5;
+        for (let x = 0; x < w; x += GRID_SPACING) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, h);
+            ctx.stroke();
+        }
+        for (let y = 0; y < h; y += GRID_SPACING) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(w, y);
+            ctx.stroke();
+        }
+
+        // Ambient particles
+        const ambientCount = Math.floor(30 - mood / 3);
+        for (let i = 0; i < ambientCount; i++) {
+            const px = ((i * 137.508) % w);
+            const py = ((i * 97.31 + time * 10) % h);
+            const driftX = Math.sin(time * 0.1 + i) * 0.5;
+            const driftY = Math.cos(time * 0.08 + i * 1.3) * 0.3;
+            const a = 0.1 * (1 - mood / 150);
+
+            ctx.beginPath();
+            ctx.arc(px + driftX, py + driftY, 1, 0, Math.PI * 2);
+            ctx.fillStyle = rgbStr(0.6, 0.6, 0.9, a);
+            ctx.fill();
+        }
+
+        // Mood overlay
+        const overlayAlpha = mood / 100 * 0.15;
+        const overlayColor = moodColor(mood);
+        ctx.fillStyle = rgbStr(overlayColor[0], overlayColor[1], overlayColor[2], overlayAlpha);
+        ctx.fillRect(0, 0, w, h);
+    }
+
+    // ---- Agent Labels (canvas) ----
+    function drawLabels(ctx) {
+        ctx.font = '600 10px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+
+        for (const agent of agents) {
+            ctx.fillStyle = rgbStr(agent.color[0], agent.color[1], agent.color[2], 0.8);
+            ctx.fillText(agent.name, agent.x, agent.y + agent.size + 14);
+        }
+    }
+
+    // ---- UI Panel ----
+    function updatePanel() {
+        if (!dirtyFlag) return;
+        dirtyFlag = false;
+
+        agentList.innerHTML = '';
+        for (const agent of agents) {
+            const card = document.createElement('div');
+            card.className = 'agent-card';
+            card.innerHTML = `
+                <div class="agent-dot" style="background: ${rgbStr(agent.color[0], agent.color[1], agent.color[2], 1)}"></div>
+                <div class="agent-info">
+                    <div class="agent-name">${agent.name}</div>
+                    <div class="agent-sentence">${agent.sentence}</div>
+                </div>
+                <div class="agent-mood" style="color: ${rgbStr(agent.color[0], agent.color[1], agent.color[2], 1)}">${agent.moodLabel}</div>
+            `;
+            agentList.appendChild(card);
+
+            // Staggered entrance
+            requestAnimationFrame(() => {
+                setTimeout(() => card.classList.add('visible'), 50 + agent.id * 40);
+            });
+        }
+
+        // Stats
+        document.getElementById('stat-agents').textContent = agents.length;
+        document.getElementById('stat-edges').textContent = conversations.length;
+        document.getElementById('stat-particles').textContent = particles.length;
+    }
+
+    function markDirty() {
+        dirtyFlag = true;
+    }
+
+    // ---- Main Loop ----
+    function animate() {
+        const w = canvas.width / window.devicePixelRatio;
+        const h = canvas.height / window.devicePixelRatio;
+
+        // Smooth mood interpolation
+        mood += (targetMood - mood) * 0.02;
+
+        time += 0.016;
+
+        // Clear
+        ctx.clearRect(0, 0, w, h);
+
+        // Draw
+        drawBackground(ctx);
+        updateConversations();
+        updateAgents(16);
+        updateParticles();
+
+        drawConversations(ctx);
+        drawAgents(ctx);
+        drawParticles(ctx);
+        drawLabels(ctx);
+
+        // Update UI
+        markDirty();
+
+        // Update meter label
+        const phase = getMoodPhase(mood);
+        meterLabel.textContent = phase;
+        const mc = moodColor(mood);
+        meterLabel.style.color = rgbStr(mc[0], mc[1], mc[2], 1);
+
+        requestAnimationFrame(animate);
+    }
+
+    // ---- Controls ----
+    slider.addEventListener('input', (e) => {
+        targetMood = parseInt(e.target.value);
+    });
+
+    // Touch support
+    let touchStartX = 0;
+    canvas.addEventListener('touchstart', (e) => {
+        touchStartX = e.touches[0].clientX;
+        // Toggle panel on touch
+        sidePanel.classList.toggle('open');
+    });
+
+    // Panel toggle
+    document.getElementById('toggle-panel').addEventListener('click', () => {
+        sidePanel.classList.toggle('open');
+    });
+
+    // ---- Init ----
+    initAgents();
+    animate();
+
+    </script>
+</body>
+</html>
